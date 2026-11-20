@@ -18,6 +18,7 @@ public class REPL {
     private static ServerFacade serverFacade;
     private static ArrayList<Integer> gameIdMap = new ArrayList<>();
     private static State state = State.LOGGED_OUT;
+    private static boolean isWhite = true;
 
     public static void run (int port){
         serverFacade = new ServerFacade(port);
@@ -26,7 +27,7 @@ public class REPL {
             if(state == State.IN_GAME){
                 ChessBoard board = new ChessBoard();
                 board.resetBoard();
-                drawBoard(board, true);
+                drawBoard(board, isWhite);
             }
             System.out.print("[" + (Optional.ofNullable(authData.username()).orElse("LOGGED OUT")) + "] $:: ");
             String received = stdin.nextLine();
@@ -47,6 +48,7 @@ public class REPL {
                 }
             } else if(theyHavePut(in, "exit") && checkStateStatus(state, State.IN_GAME)){
                 state = State.LOGGED_IN;
+                isWhite = true;
             } else if(theyHavePut(in, "login") && checkStateStatus(state, State.LOGGED_OUT)){
                 login(input);
             } else if(theyHavePut(in, "register") && checkStateStatus(state, State.LOGGED_OUT)){
@@ -93,6 +95,7 @@ public class REPL {
             return;
         }
         ErrorResponses error = serverFacade.joinGame(gameIdMap.get(idInteger - 1), color.equals("white"), authData.authToken());
+        isWhite = color.equals("white");
         if (error == ErrorResponses.InvalidColor) {
             System.out.println("That color is already taken!");
         } else if (error != null) {
@@ -115,7 +118,7 @@ public class REPL {
             var game = games.get(i - 1);
             gameIdMap.add(game.gameID());
             System.out.print(SET_TEXT_COLOR_BLUE);
-            System.out.printf("%d: gameID%n" + "    name: %s%n" + "    white: %s%n" + "    black: %s%n" + "%n", i, game.gameName(),
+            System.out.printf("%d:%n" + "    name: %s%n" + "    white: %s%n" + "    black: %s%n" + "%n", i, game.gameName(),
                     Optional.ofNullable(game.whiteUsername()).orElse(""), Optional.ofNullable(game.blackUsername()).orElse(""));
             System.out.print(RESET_TEXT_COLOR);
         }

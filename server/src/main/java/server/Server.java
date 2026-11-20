@@ -12,17 +12,24 @@ import java.util.Collection;
 public class Server {
 
     private final Javalin javalin;
+    private WebSocketHandler webSocketHandler;
 
     public Server() {
+        webSocketHandler = new WebSocketHandler();
         javalin = Javalin.create(config -> config.staticFiles.add("web"));
 
-        javalin.delete("/db", Server::delete);
-        javalin.post("/user", Server::register);
-        javalin.delete("/session", Server::logout);
-        javalin.post("/session", Server::login);
-        javalin.get("/game", Server::listGames);
-        javalin.post("/game", Server::createGame);
-        javalin.put("/game", Server::joinGame);
+        javalin.delete("/db", Server::delete)
+               .post("/user", Server::register)
+               .delete("/session", Server::logout)
+               .post("/session", Server::login)
+               .get("/game", Server::listGames)
+               .post("/game", Server::createGame)
+               .put("/game", Server::joinGame)
+               .ws("/ws", ws -> {
+                   ws.onConnect(webSocketHandler);
+                   ws.onMessage(webSocketHandler);
+                   ws.onClose(webSocketHandler);
+               });
         // Register your endpoints and exception handlers here.
 
     }
