@@ -53,6 +53,9 @@ public class WebSocketConnector extends Endpoint {
         } catch (IOException e) {
             System.out.println("You probably need to setup your WebSocketConnector before sending something");
             return ErrorResponses.MajorError;
+        } catch (Exception e){
+            System.out.println(e.toString());
+            return ErrorResponses.MajorError;
         }
         return null;
     }
