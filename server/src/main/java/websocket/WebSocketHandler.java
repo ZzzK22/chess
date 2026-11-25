@@ -65,8 +65,18 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     private ErrorResponses makeMove(UserGameCommand message, WsMessageContext ctx){
         // TODO: verify input
-        // TODO: contact the database
         ChessMove move = message.move;
+        int fromCol = move.getStartPosition().getColumn();
+        int toCol = move.getStartPosition().getColumn();
+        int fromRow = move.getStartPosition().getColumn();
+        int toRow = move.getStartPosition().getColumn();
+        if (fromCol > 8 || fromCol < 1 ||
+            toCol   > 8 || toCol   < 1 ||
+            fromRow > 8 || fromRow < 1 ||
+            toRow   > 8 || toRow   < 1){
+            return ErrorResponses.InvalidMove;
+        }
+        // TODO: contact the database
         broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
         return ErrorResponses.DataAccessError;
 

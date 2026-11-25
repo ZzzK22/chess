@@ -8,5 +8,5 @@ public enum ErrorResponses {
     InvalidColor,
     GameExistsnt,
     DataAccessError,
-    MajorError, InvalidURL
+    MajorError, InvalidMove, InvalidURL
 }
