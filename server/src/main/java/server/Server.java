@@ -6,6 +6,7 @@ import io.javalin.http.Context;
 import org.jetbrains.annotations.NotNull;
 import service.Service;
 import shared.*;
+import websocket.WebSocketHandler;
 
 import java.util.Collection;
 

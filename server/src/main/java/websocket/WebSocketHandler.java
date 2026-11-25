@@ -1,5 +1,6 @@
-package server;
+package websocket;
 
+import chess.ChessMove;
 import com.google.gson.Gson;
 import io.javalin.websocket.*;
 import org.eclipse.jetty.websocket.api.Session;
@@ -38,9 +39,10 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
     }
 
-    private ErrorResponses connect(UserGameCommand message, WsMessageContext ctx) {
+    private void connect(UserGameCommand message, WsMessageContext ctx) {
         // TODO: verify inputs
         var inGameConnections = connections.get(message.getGameID());
+        broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "Someone joined the game"));
         if(inGameConnections == null){
             ArrayList<Session> list = new ArrayList<>();
             list.add(ctx.session);
@@ -48,7 +50,6 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         } else {
             inGameConnections.add(ctx.session);
         }
-        return broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "Someone joined the game"));
     }
 
     private ErrorResponses leave(UserGameCommand message, WsMessageContext ctx) {
@@ -56,16 +57,35 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         if(connections.get(message.getGameID()) != null){
 
             ArrayList<Session> list = new ArrayList<>();
-            list.add(ctx.session);
-            connections.put(message.getGameID(), list);
+            connections.get(message.getGameID()).remove(ctx.session);
+            return broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "Someone left the game"));
         }
-        return broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "Someone joined the game"));
+        return ErrorResponses.GameExistsnt;
+    }
+
+    private ErrorResponses makeMove(UserGameCommand message, WsMessageContext ctx){
+        // TODO: verify input
+        // TODO: contact the database
+        ChessMove move = message.move;
+        broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
+        return ErrorResponses.DataAccessError;
+
+    }
+
+    private ErrorResponses resign(UserGameCommand message, WsMessageContext ctx){
+        // TODO: implement
+        return ErrorResponses.DataAccessError;
     }
 
     private ErrorResponses broadcast(int gameID, ServerMessage message) {
+        return broadcast(gameID, message, null);
+    }
+    private ErrorResponses broadcast(int gameID, ServerMessage message, Session exclude) {
         for (var connection : connections.get(gameID)) {
             try {
-                connection.getRemote().sendString(new Gson().toJson(message));
+                if (!connection.equals(exclude)) {
+                    connection.getRemote().sendString(new Gson().toJson(message));
+                }
             } catch (IOException e) {
                 return ErrorResponses.MajorError;
             }
