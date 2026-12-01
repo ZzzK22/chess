@@ -18,7 +18,7 @@ import java.util.HashMap;
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
     HashMap<Integer, ArrayList<Session>> connections;
 
-    WebSocketHandler(){
+    public WebSocketHandler(){
         connections = new HashMap<>();
     }
 
@@ -76,7 +76,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             toRow   > 8 || toRow   < 1){
             return ErrorResponses.InvalidMove;
         }
+        if(message.getGameID() == null){
+            return ErrorResponses.GameExistsnt;
+        }
         // TODO: contact the database
+        WebSocketService.makeMove(move, message.getGameID());
         broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
         return ErrorResponses.DataAccessError;
 
