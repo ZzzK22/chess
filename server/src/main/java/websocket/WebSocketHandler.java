@@ -51,7 +51,12 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             return;
         }
         var inGameConnections = connections.get(message.getGameID());
-        String color = WebSocketService.getColor(message.getAuthToken(), message.getGameID());
+        var colorResponse = WebSocketService.getColor(message.getAuthToken(), message.getGameID());
+        if(colorResponse.error() != null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: invalid authorization!"), ctx.session);
+            return;
+        }
+        String color = colorResponse.data();
 
         broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, color + " joined the game"));
         var response = WebSocketDAO.getGame(message.getGameID());

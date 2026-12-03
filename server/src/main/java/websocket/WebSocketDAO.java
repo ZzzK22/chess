@@ -38,8 +38,4 @@ public class WebSocketDAO {
     public static ResponseData<AuthData> getAuthData(String authToken) {
         return mariadbDataAccess.getAuthData(authToken);
     }
-
-    public static String getPlayerColor(String authToken) {
-
-    }
 }

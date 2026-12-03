@@ -38,16 +38,29 @@ public class WebSocketService {
         return WebSocketDAO.updateGame(gameID, game);
     }
 
-    public static String getColor(String authToken, int gameID) {
+    public static ResponseData<String> getColor(String authToken, int gameID) {
         var authResponse = WebSocketDAO.getAuthData(authToken);
+        if(authResponse.error() != null){
+            return new ResponseData<>(authResponse.error(), null);
+        }
+        if(authResponse.data() == null){
+            return new ResponseData<>(ErrorResponses.InvalidAuthToken, null);
+        }
+
         var gameResponse = WebSocketDAO.getGame(gameID);
+        if(gameResponse.error() != null){
+            return new ResponseData<>(gameResponse.error(), null);
+        }
+        if(gameResponse.data() == null){
+            return new ResponseData<>(ErrorResponses.GameExistsnt, null);
+        }
 
         if(authResponse.data().username().equals(gameResponse.data().whiteUsername())){
-            return "White";
+            return new ResponseData<>(null, "White");
         } else if(authResponse.data().username().equals(gameResponse.data().blackUsername())){
-            return "Black";
+            return new ResponseData<>(null, "Black");
         } else {
-            return "An observer";
+            return new ResponseData<>(null, "An observer");
         }
     }
 }
