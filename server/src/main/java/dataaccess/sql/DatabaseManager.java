@@ -117,7 +117,7 @@ public class DatabaseManager {
      * }
      * </code>
      */
-    static Connection getConnection() throws SQLException{
+    public static Connection getConnection() throws SQLException{
         try {
             //do not wrap the following line with a try-with-resources
             var conn = DriverManager.getConnection(connectionUrl, dbUsername, dbPassword);

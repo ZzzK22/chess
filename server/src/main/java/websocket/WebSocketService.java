@@ -6,12 +6,13 @@ import chess.InvalidMoveException;
 import shared.ErrorResponses;
 
 public class WebSocketService {
-    public static ErrorResponses makeMove(ChessMove move, int gameID) {
-        var response = WebSocketDAO.getGame(gameID);
-        if(response.error() != null){
-            return response.error();
+    public static ErrorResponses makeMove(ChessMove move, int gameID, String authToken) {
+        var gameResponse = WebSocketDAO.getGame(gameID);
+        var authResponse = WebSocketDAO.getAuthData(authToken);
+        if(gameResponse.error() != null){
+            return gameResponse.error();
         }
-        ChessGame game = response.data().game();
+        ChessGame game = gameResponse.data().game();
 
         try {
             game.makeMove(move);

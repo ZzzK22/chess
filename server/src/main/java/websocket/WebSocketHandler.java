@@ -64,7 +64,6 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     private ErrorResponses makeMove(UserGameCommand message, WsMessageContext ctx){
-        // TODO: verify input
         ChessMove move = message.move;
         int fromCol = move.getStartPosition().getColumn();
         int toCol = move.getStartPosition().getColumn();
@@ -79,9 +78,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         if(message.getGameID() == null){
             return ErrorResponses.GameExistsnt;
         }
-        // TODO: contact the database
-        WebSocketService.makeMove(move, message.getGameID());
-        broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
+        ErrorResponses error = WebSocketService.makeMove(move, message.getGameID(), message.getAuthToken());
+        if(error == null) {
+            broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
+            return null;
+        }
         return ErrorResponses.DataAccessError;
 
     }

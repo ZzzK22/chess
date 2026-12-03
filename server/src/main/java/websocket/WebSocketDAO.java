@@ -1,11 +1,18 @@
 package websocket;
 
 import chess.ChessGame;
+import com.google.gson.Gson;
 import dataaccess.DataAccess;
+import dataaccess.sql.DatabaseManager;
 import dataaccess.sql.MariadbDataAccess;
+import shared.AuthData;
 import shared.ErrorResponses;
 import shared.GameData;
 import shared.ResponseData;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 
 public class WebSocketDAO {
     static DataAccess mariadbDataAccess = new MariadbDataAccess();
@@ -14,7 +21,21 @@ public class WebSocketDAO {
     }
 
     public static ErrorResponses updateGame(int gameID, ChessGame game) {
-        // TODO: implement
-        return ErrorResponses.DataAccessError;
+        try(Connection conn = DatabaseManager.getConnection()){
+            String statement = "UPDATE games SET game_data = ? WHERE id = ?;";
+            try(PreparedStatement ps = conn.prepareStatement(statement)){
+                ps.setString(1, new Gson().toJson(game));
+                ps.setInt(2, gameID);
+                ps.executeUpdate();
+            }
+
+        } catch (SQLException e){
+            return ErrorResponses.DataAccessError;
+        }
+        return null;
+    }
+
+    public static ResponseData<AuthData> getAuthData(String authToken) {
+        return mariadbDataAccess.getAuthData(authToken);
     }
 }
