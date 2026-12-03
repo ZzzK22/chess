@@ -4,22 +4,50 @@ import chess.ChessGame;
 import chess.ChessMove;
 import chess.InvalidMoveException;
 import shared.ErrorResponses;
+import shared.GameData;
+import shared.ResponseData;
 
 public class WebSocketService {
-    public static ErrorResponses makeMove(ChessMove move, int gameID, String authToken) {
+    public static ResponseData<GameData> makeMove(ChessMove move, int gameID, String authToken) {
         var gameResponse = WebSocketDAO.getGame(gameID);
-        var authResponse = WebSocketDAO.getAuthData(authToken);
         if(gameResponse.error() != null){
-            return gameResponse.error();
+            return new ResponseData<>(gameResponse.error(), null);
+        }
+        var authResponse = WebSocketDAO.getAuthData(authToken);
+        if(authResponse.error() != null){
+            return new ResponseData<>(authResponse.error(), null);
         }
         ChessGame game = gameResponse.data().game();
+        boolean isWhite;
+        if(authResponse.data().username().equals(gameResponse.data().whiteUsername())){
+            isWhite = true;
+        } else if(authResponse.data().username().equals(gameResponse.data().blackUsername())){
+            isWhite = false;
+        } else {
+            return new ResponseData<>(ErrorResponses.InvalidUsername, null);
+        }
+        if(game.getBoard().getPiece(move.getStartPosition()).getTeamColor() == ChessGame.TeamColor.WHITE != isWhite){
+            return new ResponseData<>(ErrorResponses.IllegalMove, null);
+        }
 
         try {
             game.makeMove(move);
         } catch (InvalidMoveException e) {
-            return ErrorResponses.IllegalMove;
+            return new ResponseData<>(ErrorResponses.IllegalMove, null);
         }
         return WebSocketDAO.updateGame(gameID, game);
+    }
 
+    public static String getColor(String authToken, int gameID) {
+        var authResponse = WebSocketDAO.getAuthData(authToken);
+        var gameResponse = WebSocketDAO.getGame(gameID);
+
+        if(authResponse.data().username().equals(gameResponse.data().whiteUsername())){
+            return "White";
+        } else if(authResponse.data().username().equals(gameResponse.data().blackUsername())){
+            return "Black";
+        } else {
+            return "An observer";
+        }
     }
 }

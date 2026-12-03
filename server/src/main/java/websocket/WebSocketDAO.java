@@ -20,7 +20,7 @@ public class WebSocketDAO {
         return mariadbDataAccess.getGameData(gameID);
     }
 
-    public static ErrorResponses updateGame(int gameID, ChessGame game) {
+    public static ResponseData<GameData> updateGame(int gameID, ChessGame game) {
         try(Connection conn = DatabaseManager.getConnection()){
             String statement = "UPDATE games SET game_data = ? WHERE id = ?;";
             try(PreparedStatement ps = conn.prepareStatement(statement)){
@@ -30,12 +30,16 @@ public class WebSocketDAO {
             }
 
         } catch (SQLException e){
-            return ErrorResponses.DataAccessError;
+            return new ResponseData<>(ErrorResponses.DataAccessError, null);
         }
-        return null;
+        return getGame(gameID);
     }
 
     public static ResponseData<AuthData> getAuthData(String authToken) {
         return mariadbDataAccess.getAuthData(authToken);
+    }
+
+    public static String getPlayerColor(String authToken) {
+
     }
 }

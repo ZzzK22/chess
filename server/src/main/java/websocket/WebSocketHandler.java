@@ -6,6 +6,8 @@ import io.javalin.websocket.*;
 import org.eclipse.jetty.websocket.api.Session;
 import org.jetbrains.annotations.NotNull;
 import shared.ErrorResponses;
+import shared.GameData;
+import shared.ResponseData;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 import websocket.messages.ServerMessage.ServerMessageType;
@@ -40,9 +42,24 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     private void connect(UserGameCommand message, WsMessageContext ctx) {
-        // TODO: verify inputs
+        if(message.getGameID() == null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: must provode a game ID!"), ctx.session);
+            return;
+        }
+        if(message.getAuthToken() == null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: must provode authorization!"), ctx.session);
+            return;
+        }
         var inGameConnections = connections.get(message.getGameID());
-        broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "Someone joined the game"));
+        String color = WebSocketService.getColor(message.getAuthToken(), message.getGameID());
+
+        broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, color + " joined the game"));
+        var response = WebSocketDAO.getGame(message.getGameID());
+        if(response.error() != null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Please provide a valid game ID!"), ctx.session);
+        } else {
+            sendMessage(new ServerMessage(ServerMessageType.LOAD_GAME, new Gson().toJson(WebSocketDAO.getGame(message.getGameID()).data())), ctx.session);
+        }
         if(inGameConnections == null){
             ArrayList<Session> list = new ArrayList<>();
             list.add(ctx.session);
@@ -53,34 +70,42 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     private ErrorResponses leave(UserGameCommand message, WsMessageContext ctx) {
-        // TODO: verify inputs
-        if(connections.get(message.getGameID()) != null){
-
-            ArrayList<Session> list = new ArrayList<>();
-            connections.get(message.getGameID()).remove(ctx.session);
-            return broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "Someone left the game"));
+        if(message.getGameID() == null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: no game ID!"), ctx.session);
+            return ErrorResponses.GameExistsnt;
         }
-        return ErrorResponses.GameExistsnt;
+        if(connections.get(message.getGameID()) != null){
+            connections.get(message.getGameID()).remove(ctx.session);
+            return broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "A player left the game"));
+        }
+        return null;
     }
 
     private ErrorResponses makeMove(UserGameCommand message, WsMessageContext ctx){
         ChessMove move = message.move;
+        if(move == null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Please provide a move!"), ctx.session);
+            return ErrorResponses.InvalidMove;
+        }
         int fromCol = move.getStartPosition().getColumn();
-        int toCol = move.getStartPosition().getColumn();
-        int fromRow = move.getStartPosition().getColumn();
-        int toRow = move.getStartPosition().getColumn();
+        int toCol = move.getEndPosition().getColumn();
+        int fromRow = move.getStartPosition().getRow();
+        int toRow = move.getEndPosition().getRow();
         if (fromCol > 8 || fromCol < 1 ||
             toCol   > 8 || toCol   < 1 ||
             fromRow > 8 || fromRow < 1 ||
             toRow   > 8 || toRow   < 1){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Please provide a valid move!"), ctx.session);
             return ErrorResponses.InvalidMove;
         }
         if(message.getGameID() == null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Please provide a a gameID!"), ctx.session);
             return ErrorResponses.GameExistsnt;
         }
-        ErrorResponses error = WebSocketService.makeMove(move, message.getGameID(), message.getAuthToken());
-        if(error == null) {
+        ResponseData<GameData> response = WebSocketService.makeMove(move, message.getGameID(), message.getAuthToken());
+        if(response.error() == null) {
             broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
+            broadcast(message.getGameID(), new ServerMessage(ServerMessageType.LOAD_GAME, new Gson().toJson(response.data())));
             return null;
         }
         return ErrorResponses.DataAccessError;
@@ -96,14 +121,29 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         return broadcast(gameID, message, null);
     }
     private ErrorResponses broadcast(int gameID, ServerMessage message, Session exclude) {
-        for (var connection : connections.get(gameID)) {
-            try {
+        var connectionsList = connections.get(gameID);
+        if (connectionsList != null) {
+            for (var connection : connections.get(gameID)) {
                 if (!connection.equals(exclude)) {
-                    connection.getRemote().sendString(new Gson().toJson(message));
+                    sendMessage(message, connection);
                 }
-            } catch (IOException e) {
-                return ErrorResponses.MajorError;
             }
+        }
+        return null;
+    }
+
+    private ErrorResponses sendMessage(ServerMessage message, Session target) {
+        String fieldName;
+        switch(message.getServerMessageType()){
+            case ERROR -> fieldName = "errorMessage";
+            case LOAD_GAME -> fieldName = "game";
+            case NOTIFICATION -> fieldName = "message";
+            default -> fieldName = "data";
+        }
+        try {
+            target.getRemote().sendString(new Gson().toJson(message).replace("data", fieldName));
+        } catch (IOException e) {
+            return ErrorResponses.MajorError;
         }
         return null;
     }
