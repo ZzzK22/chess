@@ -81,6 +81,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         if(connections.get(message.getGameID()) != null){
             connections.get(message.getGameID()).remove(ctx.session);
+            WebSocketService.leave(message.getGameID(), message.getAuthToken());
             return broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "A player left the game"));
         }
         return null;
@@ -109,12 +110,13 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
 
         ResponseData<GameData> response = WebSocketService.makeMove(move, message.getGameID(), message.getAuthToken());
-        if(response.error() == null) {
-            broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
-            broadcast(message.getGameID(), new ServerMessage(ServerMessageType.LOAD_GAME, new Gson().toJson(response.data())));
+        if (response.error() != null) {
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Illegal move!"), ctx.session);
             return;
         }
-        sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Illegal move!"), ctx.session);
+        broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
+        broadcast(message.getGameID(), new ServerMessage(ServerMessageType.LOAD_GAME, new Gson().toJson(response.data())));
+        //if(WebSocketService.)
     }
 
     private void resign(UserGameCommand message, WsMessageContext ctx){

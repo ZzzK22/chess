@@ -53,4 +53,8 @@ public class WebSocketDAO {
     public static ResponseData<AuthData> getAuthData(String authToken) {
         return mariadbDataAccess.getAuthData(authToken);
     }
+
+    public static void leaveGame(Integer gameID, boolean isWhite) {
+        mariadbDataAccess.joinGame(null, isWhite, gameID);
+    }
 }

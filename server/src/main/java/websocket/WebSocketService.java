@@ -33,7 +33,7 @@ public class WebSocketService {
             return new ResponseData<>(ErrorResponses.IllegalMove, null);
         }
 
-        if(game.winnerWhite != null){
+        if(gameResponse.data().winnerWhite() != null){
             return new ResponseData<>(ErrorResponses.GameExistsnt, null);
         }
 
@@ -81,5 +81,16 @@ public class WebSocketService {
             return ErrorResponses.GameExistsnt;
         }
         return WebSocketDAO.endGame(gameID, white);
+    }
+
+    public static void leave(Integer gameID, String authToken) {
+        var response = getColor(authToken, gameID);
+        if(response.error() != null){
+            return;
+        }
+        if(response.data().equals("An observer")){
+            return;
+        }
+        WebSocketDAO.leaveGame(gameID, response.data().equals("White"));
     }
 }

@@ -244,12 +244,16 @@ public class MariadbDataAccess implements DataAccess {
         String userBlack = rs.getString(3);
         String name = rs.getString("name");
         int id = rs.getInt(5);
-        return new GameData(game, userWhite, userBlack, name, id);
+        Boolean whiteWon = rs.getBoolean(6);
+        if(rs.wasNull()){
+            whiteWon = null;
+        }
+        return new GameData(game, userWhite, userBlack, name, id, whiteWon);
     }
 
     public ResponseData<GameData> getGameData(int gameID) {
         try(Connection conn = DatabaseManager.getConnection()){
-            String queryStatement = "SELECT game_data, white.username, black.username, name, games.id FROM games " +
+            String queryStatement = "SELECT game_data, white.username, black.username, name, games.id, winner_white FROM games " +
                     "LEFT JOIN users AS white ON player_white = white.id " +
                     "LEFT JOIN users AS black ON player_black = black.id " +
                     "WHERE games.id = ?;";
