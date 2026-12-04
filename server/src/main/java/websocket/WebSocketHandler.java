@@ -86,11 +86,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         return null;
     }
 
-    private ErrorResponses makeMove(UserGameCommand message, WsMessageContext ctx){
+    private void makeMove(UserGameCommand message, WsMessageContext ctx){
         ChessMove move = message.move;
         if(move == null){
             sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Please provide a move!"), ctx.session);
-            return ErrorResponses.InvalidMove;
+            return;
         }
         int fromCol = move.getStartPosition().getColumn();
         int toCol = move.getEndPosition().getColumn();
@@ -101,25 +101,48 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             fromRow > 8 || fromRow < 1 ||
             toRow   > 8 || toRow   < 1){
             sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Please provide a valid move!"), ctx.session);
-            return ErrorResponses.InvalidMove;
+            return;
         }
         if(message.getGameID() == null){
             sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Please provide a a gameID!"), ctx.session);
-            return ErrorResponses.GameExistsnt;
+            return;
         }
+
         ResponseData<GameData> response = WebSocketService.makeMove(move, message.getGameID(), message.getAuthToken());
         if(response.error() == null) {
             broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, new Gson().toJson(move)), ctx.session);
             broadcast(message.getGameID(), new ServerMessage(ServerMessageType.LOAD_GAME, new Gson().toJson(response.data())));
-            return null;
+            return;
         }
-        return ErrorResponses.DataAccessError;
-
+        sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: Illegal move!"), ctx.session);
     }
 
-    private ErrorResponses resign(UserGameCommand message, WsMessageContext ctx){
-        // TODO: implement
-        return ErrorResponses.DataAccessError;
+    private void resign(UserGameCommand message, WsMessageContext ctx){
+        if(message.getGameID() == null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: must provide a game ID!"), ctx.session);
+            return;
+        }
+        if(message.getAuthToken() == null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: must provide authorization!"), ctx.session);
+            return;
+        }
+        var colorResponse = WebSocketService.getColor(message.getAuthToken(), message.getGameID());
+        if(colorResponse.error() != null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: invalid authorization!"), ctx.session);
+            return;
+        }
+        String color = colorResponse.data();
+        if(color.equals("An observer")){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: observers can't resign!"), ctx.session);
+            return;
+        }
+
+        ErrorResponses error = WebSocketService.resign(message.getGameID(), color.equals("White"));
+        if(error != null){
+            sendMessage(new ServerMessage(ServerMessageType.ERROR, "error: You can't resign!"), ctx.session);
+        } else {
+            broadcast(message.getGameID(), new ServerMessage(ServerMessageType.NOTIFICATION, color + " resigned!"));
+        }
     }
 
     private ErrorResponses broadcast(int gameID, ServerMessage message) {

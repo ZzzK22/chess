@@ -35,6 +35,21 @@ public class WebSocketDAO {
         return getGame(gameID);
     }
 
+    public static ErrorResponses endGame(int gameID, Boolean winnerWhite) {
+        try(Connection conn = DatabaseManager.getConnection()){
+            String statement = "UPDATE games SET winner_white = ? WHERE id = ?;";
+            try(PreparedStatement ps = conn.prepareStatement(statement)){
+                ps.setBoolean(1, winnerWhite);
+                ps.setInt(2, gameID);
+                ps.executeUpdate();
+            }
+
+        } catch (SQLException e){
+            return ErrorResponses.DataAccessError;
+        }
+        return null;
+    }
+
     public static ResponseData<AuthData> getAuthData(String authToken) {
         return mariadbDataAccess.getAuthData(authToken);
     }

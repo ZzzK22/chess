@@ -14,6 +14,7 @@ public class ChessGame {
 
     private ChessBoard board;
     private boolean isWhitesTurn;
+    public Boolean winnerWhite;
 
 
     public ChessGame() {

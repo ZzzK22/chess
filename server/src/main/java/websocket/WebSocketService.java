@@ -17,6 +17,9 @@ public class WebSocketService {
         if(authResponse.error() != null){
             return new ResponseData<>(authResponse.error(), null);
         }
+        if(authResponse.data() == null){
+            return new ResponseData<>(ErrorResponses.InvalidAuthToken, null);
+        }
         ChessGame game = gameResponse.data().game();
         boolean isWhite;
         if(authResponse.data().username().equals(gameResponse.data().whiteUsername())){
@@ -28,6 +31,10 @@ public class WebSocketService {
         }
         if(game.getBoard().getPiece(move.getStartPosition()).getTeamColor() == ChessGame.TeamColor.WHITE != isWhite){
             return new ResponseData<>(ErrorResponses.IllegalMove, null);
+        }
+
+        if(game.winnerWhite != null){
+            return new ResponseData<>(ErrorResponses.GameExistsnt, null);
         }
 
         try {
@@ -62,5 +69,17 @@ public class WebSocketService {
         } else {
             return new ResponseData<>(null, "An observer");
         }
+    }
+
+    public static ErrorResponses resign(Integer gameID, boolean white) {
+        var response = WebSocketDAO.getGame(gameID);
+        if(response.error() != null){
+            return response.error();
+        }
+        var game = response.data();
+        if(game.winnerWhite() != null){
+            return ErrorResponses.GameExistsnt;
+        }
+        return WebSocketDAO.endGame(gameID, white);
     }
 }
