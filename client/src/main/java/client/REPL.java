@@ -1,13 +1,13 @@
 package client;
 
-import chess.ChessBoard;
-import chess.ChessGame;
-import chess.ChessPiece;
-import chess.ChessPosition;
+import chess.*;
+import com.google.gson.Gson;
 import shared.AuthData;
 import shared.ErrorResponses;
 import shared.GameData;
+import shared.ResponseData;
 import ui.EscapeSequences;
+import websocket.messages.ServerMessage;
 
 import java.util.*;
 
@@ -17,25 +17,25 @@ public class REPL {
     private static AuthData authData = new AuthData(null, null);
     private static ServerFacade serverFacade;
     private static ArrayList<Integer> gameIdMap = new ArrayList<>();
+    private static Integer gameID = null;
     private static State state = State.LOGGED_OUT;
     private static boolean isWhite = true;
+    private static GameData game;
 
     public static void run (int port){
         serverFacade = new ServerFacade(port);
         Scanner stdin = new Scanner(System.in);
         while(true) {
-            if(state == State.IN_GAME){
-                ChessBoard board = new ChessBoard();
-                board.resetBoard();
-                drawBoard(board, isWhite);
-            }
-            System.out.print("[" + (Optional.ofNullable(authData.username()).orElse("LOGGED OUT")) + "] $:: ");
+            printPrompt();
             String received = stdin.nextLine();
             String[] input = received.split(" ", 0);
             String in = input[0];
             if(theyHavePut(in, "quit")){
                 if(state != State.LOGGED_OUT){
                     serverFacade.logout(authData.authToken());
+                    if(state == State.IN_GAME){
+                        leave();
+                    }
                 }
                 break;
             } else if(theyHavePut(in, "help")) {
@@ -46,9 +46,10 @@ public class REPL {
                 } else {
                     displayInGameOptions();
                 }
-            } else if(theyHavePut(in, "exit") && checkStateStatus(state, State.IN_GAME)){
+            } else if(theyHavePut(in, "leave") && checkStateStatus(state, State.IN_GAME)){
                 state = State.LOGGED_IN;
                 isWhite = true;
+                leave();
             } else if(theyHavePut(in, "login") && checkStateStatus(state, State.LOGGED_OUT)){
                 login(input);
             } else if(theyHavePut(in, "register") && checkStateStatus(state, State.LOGGED_OUT)){
@@ -63,14 +64,123 @@ public class REPL {
                 joinGame(input);
             } else if (theyHavePut(in, "observe") && checkStateStatus(state, State.LOGGED_IN)) {
                 observeGame(input);
+            } else if(theyHavePut(in, "redraw") && checkStateStatus(state, State.IN_GAME)){
+                redraw();
+            } else if(theyHavePut(in, "highlight") && checkStateStatus(state, State.IN_GAME)){
+                highlight(input);
+            } else if(theyHavePut(in, "resign") && checkStateStatus(state, State.IN_GAME)){
+                resign();
+            } else if(theyHavePut(in, "move") && checkStateStatus(state, State.IN_GAME)){
+                move(input);
             } else {
                 printRedAndBlueTextOnSeparateLines("Unknown command \"" + in + "\"", "Type help for options");
             }
         }
     }
 
+    private static void resign() {
+        serverFacade.resign(gameID, authData.authToken());
+    }
+
+    private static ResponseData<ChessPosition> parsePosition(String input){
+        int row;
+        int col;
+        if(input.length() != 2){
+            return new ResponseData<>(ErrorResponses.InvalidMove, null);
+        }
+        col = input.toLowerCase().charAt(0) - 'a' + 1;
+        row = input.charAt(1) - '0';
+        if (col > 8 || col < 1 ||
+            row > 8 || row < 1 ){
+            return new ResponseData<>(ErrorResponses.InvalidMove, null);
+        }
+        return new ResponseData<>(null, new ChessPosition(row, col));
+    }
+
+    private static ResponseData<ChessPiece.PieceType> parsePiece(String s){
+        ResponseData<ChessPiece.PieceType> rv = new ResponseData<>(ErrorResponses.InvalidMove, null);
+        switch(s.toLowerCase()){
+            case "knight" -> rv = new ResponseData<>(null, ChessPiece.PieceType.KNIGHT);
+            case "bishop" -> rv = new ResponseData<>(null, ChessPiece.PieceType.BISHOP);
+            case "rook" -> rv = new ResponseData<>(null, ChessPiece.PieceType.ROOK);
+            case "queen" -> rv = new ResponseData<>(null, ChessPiece.PieceType.QUEEN);
+        }
+        return rv;
+    }
+
+    private static void move(String[] input) {
+        if(input.length < 3){
+            printRedAndBlueTextOnSeparateLines("Please give a valid move", "eg. move e2 e4");
+        }
+        var response1 = parsePosition(input[1]);
+        var response2 = parsePosition(input[2]);
+        if(response1.error() != null || response2.error() != null){
+            printRedAndBlueTextOnSeparateLines("Please give a valid move",
+            "eg. move e2 e4 or move e7 e8 queen (for a pawn promotion)");
+        }
+        ChessPiece.PieceType piece = null;
+        if(input.length > 3){
+            var response = parsePiece(input[3]);
+            if(response.error() != null){
+                printRedAndBlueTextOnSeparateLines("Please give a valid piece", "eg. move e7 e8 queen");
+            }
+            piece = response.data();
+        }
+        ChessMove move = new ChessMove(response1.data(), response2.data(), piece);
+        serverFacade.move(gameID, authData.authToken(), move);
+
+    }
+
+    private static void highlight(String[] input) {
+        if(input.length < 2){
+            printRedAndBlueTextOnSeparateLines("Please give a valid position", "eg. highlight e2");
+        }
+        var response = parsePosition(input[1]);
+        if(response.error() != null){
+            printRedAndBlueTextOnSeparateLines("Please give a valid position", "eg. highlight e2");
+        }
+        drawBoard(game.game(), isWhite, response.data());
+        System.out.println();
+    }
+
+    private static void redraw() {
+        drawBoard(game.game(), isWhite);
+        System.out.println();
+    }
+
+    private static void printPrompt() {
+        System.out.print("[" + (Optional.ofNullable(authData.username()).orElse("LOGGED OUT")) + "] $:: ");
+    }
+
+    private static void leave() {
+        serverFacade.leave(authData.authToken(), gameID);
+    }
+
     private static void observeGame(String[] input) {
-        state = State.IN_GAME;
+        if(input.length < 2){
+            printRedAndBlueTextOnSeparateLines("Must provide gameID!", "Usage: observe <gameID>");
+            return;
+        }
+        int idInteger;
+        try {
+            idInteger = Integer.parseInt(input[1]);
+        } catch (NumberFormatException e) {
+            printRedAndBlueTextOnSeparateLines("gameID must be a number!", null);
+            return;
+        }
+        getGameIds();
+        if(idInteger > gameIdMap.size() || idInteger <= 0){
+            printRedAndBlueTextOnSeparateLines("There's no game with that ID!", null);
+            return;
+        }
+        ErrorResponses error = serverFacade.connect(gameIdMap.get(idInteger - 1),  authData.authToken());
+        if (error != null) {
+            System.out.println("Something Went wrong!");
+        } else {
+            System.out.println("Successfully joined game!");
+            gameID = gameIdMap.get(idInteger - 1);
+            state = State.IN_GAME;
+        }
     }
 
     private static void joinGame(String[] input) {
@@ -98,12 +208,20 @@ public class REPL {
         isWhite = color.equals("white");
         if (error == ErrorResponses.InvalidColor) {
             System.out.println("That color is already taken!");
-        } else if (error != null) {
-            System.out.println("Something Went wrong!");
-        } else {
-            System.out.println("Successfully joined game!");
-            state = State.IN_GAME;
+            return;
         }
+        if (error != null) {
+            System.out.println("Something Went wrong!");
+            return;
+        }
+        error = serverFacade.connect(gameIdMap.get(idInteger - 1),  authData.authToken());
+        if (error != null) {
+            System.out.println("Something Went wrong!");
+            return;
+        }
+        System.out.println("Successfully joined game!");
+        gameID = gameIdMap.get(idInteger - 1);
+        state = State.IN_GAME;
     }
 
     private static void listGames() {
@@ -182,7 +300,7 @@ public class REPL {
                 System.out.println("You are now logged in as " + authData.username());
             }
             case InvalidUsername, InvalidPassword -> printRedAndBlueTextOnSeparateLines("Incorrect username or password!", null);
-            case MajorError -> printRedAndBlueTextOnSeparateLines("Something went wrong internally. Try again later!", null);
+            case MajorError -> printRedAndBlueTextOnSeparateLines("Something went wrong internally. try again later!", null);
             default -> printRedAndBlueTextOnSeparateLines("Something went wrong! try again later!", null);
         }
     }
@@ -253,12 +371,27 @@ public class REPL {
     }
 
     private static void displayInGameOptions() {
-        printColoredOption("exit", "exit the game (without leaving)");
+        printColoredOption("leave", "leave the game");
+        printColoredOption("redraw", "redraw the board");
+        printColoredOption("highlight <POSITION>", "highlight the legal moves that a piece can make");
+        printColoredOption("move <START POSITION> <END POSITION> [<PROMOTION PIECE>]", "make a move");
+        printColoredOption("resign", "force your opponent to win");
         printColoredOption("quit", "quit the program");
         printColoredOption("help", "display this help screen");
     }
+    private static void drawBoard(ChessGame game, boolean whitePerspective){
+        drawBoard(game, whitePerspective, null);
+    }
 
-    private static void drawBoard(ChessBoard board, boolean whitePerspective){
+    private static void drawBoard(ChessGame game, boolean whitePerspective, ChessPosition position){
+        ArrayList<ChessPosition> targets = new ArrayList<>();
+        if(position != null){
+            for(ChessMove move : game.validMoves(position)){
+                targets.add(move.getEndPosition());
+            }
+        }
+
+        ChessBoard board = game.getBoard();
         int direction = whitePerspective ? -1 : 1;
         int start = whitePerspective ? 8 : 1;
         System.out.print(SET_TEXT_BOLD + SET_TEXT_COLOR_WHITE + SET_BG_COLOR_DARK_GREEN);
@@ -290,6 +423,11 @@ public class REPL {
                 System.out.print((i + j) % 2 == 0 ?
                         EscapeSequences.SET_BG_COLOR_BLACK :
                         EscapeSequences.SET_BG_COLOR_WHITE);
+                if(new ChessPosition(i, j).equals(position)){
+                    System.out.print(SET_BG_COLOR_YELLOW);
+                } else if (targets.contains(new ChessPosition(i, j))){
+                    System.out.print(SET_BG_COLOR_GREEN);
+                }
                 System.out.print(" " + pieceChar + " ");
             }
             System.out.print(SET_TEXT_COLOR_WHITE + SET_BG_COLOR_DARK_GREEN);
@@ -300,6 +438,26 @@ public class REPL {
         System.out.print(letters);
         System.out.print(RESET_TEXT_BOLD_FAINT + RESET_TEXT_COLOR + RESET_BG_COLOR);
         System.out.println();
+    }
+
+    public static void error(ServerMessage message) {
+        System.out.println();
+        System.out.println(message.data);
+        printPrompt();
+    }
+
+    public static void notification(ServerMessage message) {
+        System.out.println();
+        System.out.println(message.data);
+        printPrompt();
+    }
+
+    public static void loadGame(ServerMessage message) {
+        game = new Gson().fromJson(message.data, GameData.class);
+        System.out.println();
+        drawBoard(game.game(), isWhite);
+        System.out.println();
+        printPrompt();
     }
 
     private enum State {

@@ -222,7 +222,7 @@ public class MariadbDataAccess implements DataAccess {
     public ResponseData<Collection<GameData>> getGames() {
         ArrayList<GameData> rv = new ArrayList<>();
         try(Connection conn = DatabaseManager.getConnection()){
-            String statement = "SELECT game_data, white.username, black.username, name, games.id FROM games " +
+            String statement = "SELECT game_data, white.username, black.username, name, games.id, winner_white FROM games " +
                     "LEFT JOIN users AS white ON player_white = white.id " +
                     "LEFT JOIN users AS black ON player_black = black.id;";
             try(PreparedStatement ps = conn.prepareStatement(statement)){

@@ -33,6 +33,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     @Override
     public void handleMessage(@NotNull WsMessageContext ctx) throws Exception {
+        System.out.println("message recieved");
         Gson gson = new Gson();
         UserGameCommand message = gson.fromJson(ctx.message(), UserGameCommand.class);
         switch (message.getCommandType()){

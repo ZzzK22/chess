@@ -1,7 +1,9 @@
 package client;
 
+import chess.ChessMove;
 import com.google.gson.Gson;
 import shared.*;
+import websocket.commands.UserGameCommand;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -14,6 +16,7 @@ public class ServerFacade {
     HttpClient httpClient;
     int port;
     String url;
+    WebSocketConnector webSocketConnector;
     public ServerFacade(int port){
         this(port, "localhost");
     }
@@ -21,6 +24,7 @@ public class ServerFacade {
         httpClient = HttpClient.newHttpClient();
         this.port = port;
         this.url = "http://" + url + ":" + port;
+        webSocketConnector = new WebSocketConnector(this.url);
     }
 
     public ResponseData<ArrayList<GameData>> listGames(String authToken) {
@@ -140,5 +144,39 @@ public class ServerFacade {
         } catch (Exception _) {
             return new ResponseData<>(ErrorResponses.MajorError, null);
         }
+    }
+
+    public void leave(String authToken, Integer gameID) {
+        webSocketConnector.send(new Gson().toJson(commandLeave(authToken, gameID)));
+    }
+
+    public ErrorResponses connect(Integer gameID, String authToken) {
+        ErrorResponses error = webSocketConnector.connect();
+        if(error != null){
+            return error;
+        }
+        webSocketConnector.send(new Gson().toJson(commandConnect(authToken, gameID)));
+        return null;
+    }
+
+    private static UserGameCommand commandConnect(String authToken, Integer gameID){
+        return new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID);
+    }
+    private static UserGameCommand commandLeave(String authToken, Integer gameID){
+        return new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, gameID);
+    }
+    private static UserGameCommand commandResign(String authToken, Integer gameID){
+        return new UserGameCommand(UserGameCommand.CommandType.RESIGN, authToken, gameID);
+    }
+    private static UserGameCommand commandMakeMove(String authToken, Integer gameID, ChessMove move){
+        return new UserGameCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken, gameID, move);
+    }
+
+    public void resign(Integer gameID, String authToken) {
+        webSocketConnector.send(new Gson().toJson(commandResign(authToken, gameID)));
+    }
+
+    public void move(Integer gameID, String authToken, ChessMove move) {
+        webSocketConnector.send(new Gson().toJson(commandMakeMove(authToken, gameID, move)));
     }
 }

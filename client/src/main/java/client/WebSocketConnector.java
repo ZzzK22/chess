@@ -1,8 +1,10 @@
 package client;
 
 
+import com.google.gson.Gson;
 import jakarta.websocket.*;
 import shared.ErrorResponses;
+import websocket.messages.ServerMessage;
 
 import java.io.IOException;
 import java.net.URI;
@@ -41,7 +43,15 @@ public class WebSocketConnector extends Endpoint {
         }
         session.addMessageHandler(new MessageHandler.Whole<String>() {
             public void onMessage(String msg) {
-                System.out.println(msg);
+                msg = msg.replaceFirst("game", "data")
+                         .replaceFirst("errorMessage", "data")
+                         .replaceFirst("message", "data");
+                ServerMessage message = new Gson().fromJson(msg, ServerMessage.class);
+                switch (message.getServerMessageType()){
+                    case ERROR -> REPL.error(message);
+                    case NOTIFICATION -> REPL.notification(message);
+                    case LOAD_GAME -> REPL.loadGame(message);
+                }
             }
         });
         return null;
