@@ -1,5 +1,6 @@
 package websocket;
 
+import chess.ChessGame;
 import chess.ChessMove;
 import com.google.gson.Gson;
 import io.javalin.websocket.*;
@@ -60,7 +61,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         String color = colorResponse.data();
 
-        broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, color + " joined the game"));
+        broadcast(message.getGameID(), notification(color + " joined the game"));
         var response = WebSocketDAO.getGame(message.getGameID());
         if(response.error() != null){
             sendMessage(error("error: Please provide a valid game ID!"), ctx.session);
@@ -84,7 +85,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         if(connections.get(message.getGameID()) != null){
             connections.get(message.getGameID()).remove(ctx.session);
             WebSocketService.leave(message.getGameID(), message.getAuthToken());
-            return broadcast(message.getGameID(), new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, "A player left the game"));
+            return broadcast(message.getGameID(), notification("A player left the game"));
         }
         return null;
     }
@@ -118,7 +119,15 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         broadcast(message.getGameID(), notification(new Gson().toJson(move)), ctx.session);
         broadcast(message.getGameID(), loadGame(new Gson().toJson(response.data())));
-        //if(WebSocketService.)
+        GameData game = response.data();
+        if (game.game().isInCheckmate(ChessGame.TeamColor.WHITE) ||
+            game.game().isInCheckmate(ChessGame.TeamColor.BLACK)){
+            broadcast(message.getGameID(), notification("Checkmate!"));
+        }
+        if (game.game().isInStalemate(ChessGame.TeamColor.WHITE) ||
+            game.game().isInStalemate(ChessGame.TeamColor.BLACK)){
+            broadcast(message.getGameID(), notification("Stalemate!"));
+        }
     }
 
     private void resign(UserGameCommand message, WsMessageContext ctx){
