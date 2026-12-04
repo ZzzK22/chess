@@ -90,6 +90,7 @@ public class DatabaseManager {
                 "player_white INT," +
                 "player_black INT," +
                 "game_data TEXT," +
+                "winner_white TINYINT(1) DEFAULT NULL," +
                 "" +
                 "FOREIGN KEY (player_white)" +
                 "REFERENCES users (id)," +
