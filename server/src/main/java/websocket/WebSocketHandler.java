@@ -24,11 +24,13 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         connections = new HashMap<>();
     }
 
+    @Override
     public void handleConnect(@NotNull WsConnectContext ctx) throws Exception {
         System.out.println("Websocket connected!");
         ctx.enableAutomaticPings();
     }
 
+    @Override
     public void handleMessage(@NotNull WsMessageContext ctx) throws Exception {
         Gson gson = new Gson();
         UserGameCommand message = gson.fromJson(ctx.message(), UserGameCommand.class);
@@ -178,6 +180,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         return null;
     }
 
+    @Override
     public void handleClose(@NotNull WsCloseContext ctx) throws Exception {
         System.out.println("Websocket closed");
 
